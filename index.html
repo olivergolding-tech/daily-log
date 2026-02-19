@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Daily Log" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <link rel="manifest" href="/daily-log/manifest.json" />
+  <link rel="apple-touch-icon" href="/daily-log/icons/icon-192.png" />
+  <title>Daily Log</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --card: #1a1a1a;
+      --card-border: #2a2a2a;
+      --card-border-hover: #3a3a3a;
+      --text: #f0ece4;
+      --muted: #666;
+      --green: #4ade80;
+      --red: #f87171;
+      --yellow: #facc15;
+      --blue: #38bdf8;
+      --penalty-bg: #1a0f0f;
+      --penalty-border: #3a1a1a;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    #app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 20px) 16px calc(env(safe-area-inset-bottom, 0px) + 40px);
+      min-height: 100dvh;
+    }
+
+    .header { text-align: center; margin-bottom: 24px; padding-top: 16px; }
+    .header h1 { font-family: 'Playfair Display', serif; font-size: 30px; font-weight: 700; letter-spacing: -0.5px; }
+    .header p { color: var(--muted); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 4px; }
+
+    .date-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; gap: 10px; }
+    .date-btn { background: var(--card); border: 1px solid var(--card-border); border-radius: 10px; color: var(--text); padding: 8px 16px; cursor: pointer; font-size: 20px; transition: background 0.15s; }
+    .date-btn:active { background: #252525; }
+    input[type="date"] { background: var(--card); border: 1px solid var(--card-border); border-radius: 10px; color: var(--text); padding: 8px 12px; font-size: 14px; font-family: 'DM Sans', sans-serif; outline: none; flex: 1; text-align: center; }
+    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+
+    .score-ring { display: flex; flex-direction: column; align-items: center; margin-bottom: 28px; }
+    .score-meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .score-label { color: var(--muted); font-size: 13px; }
+    .saving-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    .section-label { display: flex; align-items: center; gap: 8px; padding-left: 4px; margin-bottom: 10px; margin-top: 18px; }
+    .section-label span { font-family: 'Playfair Display', serif; font-size: 15px; }
+    .section-label .sub { font-size: 11px; color: #5a2a2a; margin-left: 4px; }
+
+    .cards { display: flex; flex-direction: column; gap: 10px; }
+
+    .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 16px; padding: 16px 18px; transition: border-color 0.2s; }
+    .card:active { border-color: var(--card-border-hover); }
+    .penalty-card { background: var(--penalty-bg); border: 1px solid var(--penalty-border); border-radius: 16px; padding: 16px 18px; }
+
+    .card-row { display: flex; justify-content: space-between; align-items: center; }
+    .card-label { display: flex; align-items: center; gap: 10px; }
+    .card-label .icon { font-size: 22px; }
+    .card-label .name { font-weight: 500; font-size: 15px; }
+    .card-label .sub-label { font-size: 11px; color: #6a3030; margin-top: 2px; }
+
+    /* Check buttons */
+    .check-btn { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #444; background: transparent; cursor: pointer; transition: all 0.2s; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .check-btn.on { background: var(--green); border-color: var(--green); color: #0d0d0d; font-weight: 700; }
+    .check-btn.red { border-color: #4a2020; }
+    .check-btn.red.on { background: var(--red); border-color: var(--red); color: #0d0d0d; }
+
+    /* Water drops */
+    .water-drops { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .drop { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid var(--blue); cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
+    .drop.filled { background: var(--blue); }
+
+    /* Macros */
+    .macro-row { display: flex; gap: 14px; margin-top: 12px; }
+    .macro-item { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .macro-label { font-size: 14px; color: #888; transition: color 0.2s; }
+    .macro-label.on { color: var(--green); }
+
+    /* Slider */
+    .slider-wrap { margin-top: 10px; }
+    input[type="range"] { -webkit-appearance: none; width: 100%; height: 4px; border-radius: 2px; background: #333; outline: none; cursor: pointer; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--green); cursor: pointer; }
+    .slider-ends { display: flex; justify-content: space-between; margin-top: 4px; }
+    .slider-ends span { font-size: 11px; color: #444; }
+    .slider-val { font-size: 13px; font-variant-numeric: tabular-nums; }
+    .slider-val.active { color: var(--green); }
+
+    /* Stars */
+    .stars { display: flex; gap: 4px; }
+    .star { font-size: 22px; cursor: pointer; transition: transform 0.1s; opacity: 0.2; }
+    .star.on { opacity: 1; }
+    .star:active { transform: scale(1.2); }
+
+    /* Penalty pips */
+    .pips { display: flex; gap: 5px; }
+    .pip { width: 22px; height: 22px; border-radius: 4px; border: 1.5px solid #4a2020; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s; color: transparent; }
+    .pip.on { background: var(--red); border-color: var(--red); color: #0d0d0d; }
+
+    /* Textarea */
+    textarea { width: 100%; background: #111; border: 1px solid #333; border-radius: 10px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; padding: 10px; resize: none; outline: none; margin-top: 10px; }
+    textarea:focus { border-color: var(--green); }
+
+    /* Exercise note toggle */
+    .note-toggle { font-size: 12px; color: #555; cursor: pointer; }
+
+    .footer { text-align: center; color: #2a2a2a; font-size: 12px; margin-top: 28px; letter-spacing: 0.05em; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <div class="header">
+    <h1>Daily Log</h1>
+    <p>Your wellness ritual</p>
+  </div>
+
+  <div class="date-nav">
+    <button class="date-btn" id="prevDay">‹</button>
+    <input type="date" id="datePicker" />
+    <button class="date-btn" id="nextDay">›</button>
+  </div>
+
+  <div class="score-ring">
+    <svg width="110" height="110" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="40" fill="none" stroke="#1e1e1e" stroke-width="10"/>
+      <circle id="scoreArc" cx="50" cy="50" r="40" fill="none" stroke="#4ade80"
+        stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="0 251.2" transform="rotate(-90 50 50)"
+        style="transition: stroke-dasharray 0.5s ease, stroke 0.4s"/>
+      <text id="scoreText" x="50" y="55" text-anchor="middle" fill="#f0ece4"
+        font-size="20" font-family="Playfair Display, serif" font-weight="700">0%</text>
+    </svg>
+    <div class="score-meta">
+      <span class="score-label">day score</span>
+      <span class="saving-dot" id="savingDot" style="display:none"></span>
+    </div>
+  </div>
+
+  <div class="cards">
+
+    <!-- Water -->
+    <div class="card">
+      <div class="card-row">
+        <div class="card-label"><span class="icon">💧</span><span class="name">Water</span></div>
+        <span class="score-label" id="waterLabel">0 / 8 glasses</span>
+      </div>
+      <div class="water-drops" id="waterDrops"></div>
+    </div>
+
+    <!-- Macros -->
+    <div class="card">
+      <div class="card-label"><span class="icon">🥗</span><span class="name">Macros Hit</span></div>
+      <div class="macro-row">
+        <div class="macro-item" onclick="toggleMacro('protein')">
+          <button class="check-btn" id="macro-protein"></button>
+          <span class="macro-label" id="macro-protein-label">Protein</span>
+        </div>
+        <div class="macro-item" onclick="toggleMacro('carbs')">
+          <button class="check-btn" id="macro-carbs"></button>
+          <span class="macro-label" id="macro-carbs-label">Carbs</span>
+        </div>
+        <div class="macro-item" onclick="toggleMacro('fats')">
+          <button class="check-btn" id="macro-fats"></button>
+          <span class="macro-label" id="macro-fats-label">Fats</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Exercise -->
+    <div class="card">
+      <div class="card-row">
+        <div class="card-label"><span class="icon">🏋️</span><span class="name">Exercise</span></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="note-toggle" id="exerciseNoteToggle" onclick="toggleExerciseNote()">▼ note</span>
+          <button class="check-btn" id="exerciseCheck" onclick="toggleCheck('exercise')"></button>
+        </div>
+      </div>
+      <textarea id="exerciseNote" rows="2" placeholder="What did you do?" style="display:none"
+        oninput="update('exercise_note', this.value)"></textarea>
+    </div>
+
+    <!-- Stretching -->
+    <div class="card">
+      <div class="card-row">
+        <div class="card-label"><span class="icon">🧘</span><span class="name">Stretching</span></div>
+        <span class="slider-val" id="stretchingVal">0 min</span>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="60" step="5" id="stretchingSlider" oninput="update('stretching', +this.value)" />
+        <div class="slider-ends"><span>0</span><span>60min</span></div>
+      </div>
+    </div>
+
+    <!-- Book -->
+    <div class="card">
+      <div class="card-row">
+        <div class="card-label"><span class="icon">📖</span><span class="name">Book Read</span></div>
+        <span class="slider-val" id="bookVal">0 min</span>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="120" step="5" id="bookSlider" oninput="update('book', +this.value)" />
+        <div class="slider-ends"><span>0</span><span>120min</span></div>
+      </div>
+    </div>
+
+    <!-- Meditation -->
+    <div class="card">
+      <div class="card-row">
+        <div class="card-label"><span class="icon">🧠</span><span class="name">Meditation</span></div>
+        <span class="slider-val" id="meditationVal">0 min</span>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="60" step="5" id="meditationSlider" oninput="update('meditation', +this.value)" />
+        <div class="slider-ends"><span>0</span><span>60min</span></div>
+      </div>
+    </div>
+
+    <!-- Sleep -->
+    <div class="card">
+      <div class="card-row">
+        <div class="card-label"><span class="icon">🌙</span><span class="name">Sleep Quality</span></div>
+        <div class="stars" id="sleepStars"></div>
+      </div>
+    </div>
+
+    <!-- Mood -->
+    <div class="card">
+      <div class="card-row">
+        <div class="card-label"><span class="icon">✨</span><span class="name">Mood</span></div>
+        <div class="stars" id="moodStars"></div>
+      </div>
+    </div>
+
+    <!-- Outside -->
+    <div class="card card-row">
+      <div class="card-label"><span class="icon">☀️</span><span class="name">Time Outside</span></div>
+      <button class="check-btn" id="outsideCheck" onclick="toggleCheck('outside')"></button>
+    </div>
+
+    <!-- Vitamins -->
+    <div class="card card-row">
+      <div class="card-label"><span class="icon">💊</span><span class="name">Vitamins / Supplements</span></div>
+      <button class="check-btn" id="vitaminsCheck" onclick="toggleCheck('vitamins')"></button>
+    </div>
+
+    <!-- Gratitude -->
+    <div class="card">
+      <div class="card-label"><span class="icon">🙏</span><span class="name">Gratitude Note</span></div>
+      <textarea id="gratitudeNote" rows="3" placeholder="What are you grateful for today?"
+        oninput="update('gratitude', this.value)"></textarea>
+    </div>
+
+    <!-- Penalty Box -->
+    <div class="section-label">
+      <span>⚠️</span>
+      <span style="font-family:'Playfair Display',serif;font-size:16px;color:#f87171;">Penalty Box</span>
+      <span class="sub">these cost you points</span>
+    </div>
+
+    <!-- Alcohol -->
+    <div class="penalty-card">
+      <div class="card-row">
+        <div class="card-label">
+          <span class="icon">🍷</span>
+          <div><div class="name">Alcohol</div><div class="sub-label">−5 pts per drink</div></div>
+        </div>
+        <div class="pips" id="alcoholPips"></div>
+      </div>
+    </div>
+
+    <!-- Sweets -->
+    <div class="penalty-card" style="margin-top:10px">
+      <div class="card-row">
+        <div class="card-label">
+          <span class="icon">🍩</span>
+          <div><div class="name">Sweet Treats</div><div class="sub-label">−3 pts per indulgence</div></div>
+        </div>
+        <div class="pips" id="sweetsPips"></div>
+      </div>
+    </div>
+
+    <!-- Late Night -->
+    <div class="penalty-card" style="margin-top:10px">
+      <div class="card-row">
+        <div class="card-label">
+          <span class="icon">🌙</span>
+          <div><div class="name">Stayed Up Late</div><div class="sub-label">−8 pts</div></div>
+        </div>
+        <button class="check-btn red" id="lateNightCheck" onclick="toggleCheck('penalty_latenight')"></button>
+      </div>
+    </div>
+
+  </div>
+
+  <p class="footer" id="footer"></p>
+</div>
+
+<script>
+  const today = () => new Date().toISOString().split('T')[0];
+  let currentDate = today();
+  let data = {};
+  let saveTimer = null;
+
+  const defaultDay = () => ({
+    water: 0,
+    macros_protein: false, macros_carbs: false, macros_fats: false,
+    exercise: false, exercise_note: '',
+    stretching: 0, book: 0, meditation: 0,
+    sleep: 0, mood: 0,
+    outside: false, vitamins: false,
+    gratitude: '',
+    penalty_alcohol: 0, penalty_sweets: 0, penalty_latenight: false,
+  });
+
+  function storageKey(d) { return `dailylog:${d}`; }
+
+  function load(d) {
+    currentDate = d;
+    document.getElementById('datePicker').value = d;
+    document.getElementById('footer').textContent = `Saved to this device · ${d}`;
+    const raw = localStorage.getItem(storageKey(d));
+    data = raw ? JSON.parse(raw) : defaultDay();
+    render();
+  }
+
+  function save() {
+    const dot = document.getElementById('savingDot');
+    dot.style.display = 'block';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      localStorage.setItem(storageKey(currentDate), JSON.stringify(data));
+      setTimeout(() => dot.style.display = 'none', 400);
+    }, 300);
+  }
+
+  function update(key, val) {
+    data[key] = val;
+    updateScore();
+    save();
+  }
+
+  function toggleCheck(key) {
+    data[key] = !data[key];
+    const id = key === 'penalty_latenight' ? 'lateNightCheck'
+      : key === 'outside' ? 'outsideCheck'
+      : key === 'vitamins' ? 'vitaminsCheck'
+      : 'exerciseCheck';
+    const btn = document.getElementById(id);
+    btn.classList.toggle('on', data[key]);
+    btn.textContent = data[key] ? '✓' : '';
+    updateScore();
+    save();
+  }
+
+  function toggleMacro(macro) {
+    data[`macros_${macro}`] = !data[`macros_${macro}`];
+    const btn = document.getElementById(`macro-${macro}`);
+    const lbl = document.getElementById(`macro-${macro}-label`);
+    btn.classList.toggle('on', data[`macros_${macro}`]);
+    btn.textContent = data[`macros_${macro}`] ? '✓' : '';
+    lbl.classList.toggle('on', data[`macros_${macro}`]);
+    updateScore();
+    save();
+  }
+
+  let exerciseNoteOpen = false;
+  function toggleExerciseNote() {
+    exerciseNoteOpen = !exerciseNoteOpen;
+    const note = document.getElementById('exerciseNote');
+    const tog = document.getElementById('exerciseNoteToggle');
+    note.style.display = exerciseNoteOpen ? 'block' : 'none';
+    tog.textContent = exerciseNoteOpen ? '▲ note' : '▼ note';
+  }
+
+  function buildWater() {
+    const c = document.getElementById('waterDrops');
+    c.innerHTML = '';
+    for (let i = 0; i < 8; i++) {
+      const d = document.createElement('div');
+      d.className = 'drop' + ((data.water || 0) > i ? ' filled' : '');
+      d.onclick = () => {
+        data.water = (data.water === i + 1) ? i : i + 1;
+        buildWater();
+        document.getElementById('waterLabel').textContent = `${data.water} / 8 glasses`;
+        updateScore();
+        save();
+      };
+      c.appendChild(d);
+    }
+    document.getElementById('waterLabel').textContent = `${data.water || 0} / 8 glasses`;
+  }
+
+  function buildStars(containerId, key) {
+    const c = document.getElementById(containerId);
+    c.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      const s = document.createElement('span');
+      s.className = 'star' + (i < (data[key] || 0) ? ' on' : '');
+      s.textContent = '⭐';
+      s.onclick = () => {
+        data[key] = (data[key] === i + 1) ? 0 : i + 1;
+        buildStars(containerId, key);
+        updateScore();
+        save();
+      };
+      c.appendChild(s);
+    }
+  }
+
+  function buildPips(containerId, key, max) {
+    const c = document.getElementById(containerId);
+    c.innerHTML = '';
+    for (let i = 0; i < max; i++) {
+      const p = document.createElement('div');
+      p.className = 'pip' + (i < (data[key] || 0) ? ' on' : '');
+      p.textContent = i < (data[key] || 0) ? '✕' : '';
+      p.onclick = () => {
+        data[key] = (data[key] === i + 1) ? i : i + 1;
+        buildPips(containerId, key, max);
+        updateScore();
+        save();
+      };
+      c.appendChild(p);
+    }
+  }
+
+  function setCheck(id, val, red) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle('on', val);
+    btn.textContent = val ? '✓' : '';
+  }
+
+  function setSlider(id, valId, val, unit) {
+    document.getElementById(id).value = val;
+    const el = document.getElementById(valId);
+    el.textContent = `${val} ${unit}`;
+    el.className = 'slider-val' + (val > 0 ? ' active' : '');
+  }
+
+  function score() {
+    let pts = 0, total = 0;
+    total += 8; pts += Math.min(data.water || 0, 8);
+    total += 3;
+    if (data.macros_protein) pts++;
+    if (data.macros_carbs) pts++;
+    if (data.macros_fats) pts++;
+    total += 1; if (data.exercise) pts++;
+    total += 1; if ((data.stretching || 0) >= 5) pts++;
+    total += 1; if ((data.book || 0) >= 10) pts++;
+    total += 5; pts += (data.sleep || 0);
+    total += 5; pts += (data.mood || 0);
+    total += 1; if ((data.meditation || 0) >= 5) pts++;
+    total += 1; if (data.outside) pts++;
+    total += 1; if (data.vitamins) pts++;
+    total += 1; if ((data.gratitude || '').trim().length > 0) pts++;
+    const penalties = (data.penalty_alcohol || 0) * 5 + (data.penalty_sweets || 0) * 3 + (data.penalty_latenight ? 8 : 0);
+    pts = Math.max(0, pts - penalties);
+    return Math.round((pts / total) * 100);
+  }
+
+  function updateScore() {
+    const pct = score();
+    const arc = document.getElementById('scoreArc');
+    const txt = document.getElementById('scoreText');
+    const circumference = 2 * Math.PI * 40;
+    const dash = (pct / 100) * circumference;
+    arc.setAttribute('stroke-dasharray', `${dash} ${circumference}`);
+    const color = pct >= 80 ? '#4ade80' : pct >= 50 ? '#facc15' : '#f87171';
+    arc.setAttribute('stroke', color);
+    txt.textContent = `${pct}%`;
+  }
+
+  function render() {
+    buildWater();
+    buildStars('sleepStars', 'sleep');
+    buildStars('moodStars', 'mood');
+    buildPips('alcoholPips', 'penalty_alcohol', 5);
+    buildPips('sweetsPips', 'penalty_sweets', 5);
+
+    ['protein', 'carbs', 'fats'].forEach(m => {
+      const val = data[`macros_${m}`];
+      const btn = document.getElementById(`macro-${m}`);
+      const lbl = document.getElementById(`macro-${m}-label`);
+      btn.classList.toggle('on', val);
+      btn.textContent = val ? '✓' : '';
+      lbl.classList.toggle('on', val);
+    });
+
+    setCheck('exerciseCheck', data.exercise);
+    setCheck('outsideCheck', data.outside);
+    setCheck('vitaminsCheck', data.vitamins);
+    setCheck('lateNightCheck', data.penalty_latenight, true);
+
+    setSlider('stretchingSlider', 'stretchingVal', data.stretching || 0, 'min');
+    setSlider('bookSlider', 'bookVal', data.book || 0, 'min');
+    setSlider('meditationSlider', 'meditationVal', data.meditation || 0, 'min');
+
+    document.getElementById('exerciseNote').value = data.exercise_note || '';
+    document.getElementById('gratitudeNote').value = data.gratitude || '';
+
+    updateScore();
+  }
+
+  // Wire up sliders
+  ['stretching', 'book', 'meditation'].forEach(key => {
+    const slider = document.getElementById(`${key}Slider`);
+    const valEl = document.getElementById(`${key}Val`);
+    slider.addEventListener('input', () => {
+      const v = +slider.value;
+      valEl.textContent = `${v} min`;
+      valEl.className = 'slider-val' + (v > 0 ? ' active' : '');
+      update(key, v);
+    });
+  });
+
+  document.getElementById('exerciseNote').addEventListener('input', function() {
+    update('exercise_note', this.value);
+  });
+  document.getElementById('gratitudeNote').addEventListener('input', function() {
+    update('gratitude', this.value);
+  });
+
+  // Date navigation
+  document.getElementById('datePicker').addEventListener('change', function() {
+    load(this.value);
+  });
+  document.getElementById('prevDay').addEventListener('click', () => {
+    const d = new Date(currentDate); d.setDate(d.getDate() - 1);
+    load(d.toISOString().split('T')[0]);
+  });
+  document.getElementById('nextDay').addEventListener('click', () => {
+    const d = new Date(currentDate); d.setDate(d.getDate() + 1);
+    load(d.toISOString().split('T')[0]);
+  });
+
+  // Service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/daily-log/sw.js');
+  }
+
+  load(today());
+</script>
+</body>
+</html>
